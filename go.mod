@@ -6,13 +6,14 @@ toolchain go1.27.4
 
 require (
 	cloud.google.com/go/firestore v1.29.2
-	github.com/dal-go/dalgo v0.102.6
+	github.com/dal-go/dalgo v0.104.1
 	github.com/pkg/errors v0.9.1
 	google.golang.org/api v0.317.0
 	google.golang.org/grpc v1.85.0
 )
 
 require (
+	github.com/kr/text v0.2.0 // indirect
 	go.opentelemetry.io/otel/log v1.47.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
