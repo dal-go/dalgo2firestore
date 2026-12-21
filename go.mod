@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	cloud.google.com/go/firestore v1.30.0
-	github.com/dal-go/dalgo v0.105.4
+	github.com/dal-go/dalgo v0.105.5
 	github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a
 	github.com/pkg/errors v0.9.1
 	google.golang.org/api v0.319.0
@@ -20,7 +20,7 @@ require (
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	cloud.google.com/go/longrunning v1.5.0 // indirect
-	github.com/RoaringBitmap/roaring/v2 v2.33.3 // indirect
+	github.com/RoaringBitmap/roaring/v2 v2.34.0 // indirect
 	github.com/bits-and-blooms/bitset v1.29.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
@@ -32,7 +32,7 @@ require (
 	github.com/mschoch/smat v0.2.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/strongo/random v0.0.3 // indirect
-	github.com/strongo/validation v0.0.20 // indirect
+	github.com/strongo/validation v0.0.21 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.72.0 // indirect
