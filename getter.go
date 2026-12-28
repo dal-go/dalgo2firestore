@@ -88,6 +88,11 @@ func getAndUnmarshal(
 		if err = docSnapshotToRecord(docSnapshot, record, dataTo); err != nil {
 			//Do not set error on record to prevent accidental access to data?
 			record.SetError(err)
+		} else if read, ok := record.(*snapshotReadRecord); ok && docSnapshot.Exists() {
+			read.times = SnapshotTimes{
+				UpdateTime: docSnapshot.UpdateTime.UTC(),
+				ReadTime:   docSnapshot.ReadTime.UTC(),
+			}
 		}
 	}
 	if Debugf != nil {
