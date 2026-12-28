@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 
 	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
@@ -20,11 +19,6 @@ const maxIDGenerationAttempts = 10
 func insert(ctx context.Context, db database, record dalrecord.Record, create createFunc) (result *firestore.WriteResult, err error) {
 	key := record.Key()
 	docRef := keyToDocRef(key, db.client)
-	if docRef != nil {
-		log.Println("inserting document:", docRef.Path)
-	} else {
-		log.Println("inserting document: docRef=nil")
-	}
 	record.SetError(dalrecord.ErrNoError)
 	data := record.Data()
 
