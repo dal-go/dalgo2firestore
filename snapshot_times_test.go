@@ -3,6 +3,8 @@ package dalgo2firestore
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,9 +66,15 @@ func TestGetWithSnapshotTimes(t *testing.T) {
 		t.Fatalf("decoding failure returned %+v, %v", times, err)
 	}
 
-	snapshot = &firestore.DocumentSnapshot{ReadTime: readTime}
+	for _, missing := range []*firestore.DocumentSnapshot{{ReadTime: readTime}, nil} {
+		snapshot = missing
+		if times, err := GetWithSnapshotTimes(ctx, db, record); times != (SnapshotTimes{}) || !dalrecord.IsNotFound(err) || record.Exists() {
+			t.Fatalf("missing snapshot with no transport error returned %+v, %v", times, err)
+		}
+	}
+	snapshot = batchErrorSnapshot(client, "fixture", false)
 	if times, err := GetWithSnapshotTimes(ctx, db, record); times != (SnapshotTimes{}) || err == nil {
-		t.Fatalf("missing snapshot with no transport error returned %+v, %v", times, err)
+		t.Fatalf("snapshot without timestamps returned %+v, %v", times, err)
 	}
 	snapshot = saved
 	canceled, cancel := context.WithCancel(ctx)
@@ -88,5 +96,40 @@ func TestGetWithSnapshotTimes(t *testing.T) {
 	cancelAfterRead = nil
 	if times, err := GetWithSnapshotTimes(ctx, db, record); times.UpdateTime != updateTime.UTC() || times.ReadTime != readTime.UTC() || err != nil || payload.Count != 7 {
 		t.Fatalf("Get after failures returned %+v, %+v, %v", times, payload, err)
+	}
+}
+
+func TestPointGetDebugOutputOmitsKeyAndError(t *testing.T) {
+	const privateKey = "fixture-private-key"
+	const privateError = "fixture-private-error"
+	client := &firestore.Client{}
+	db := NewDatabase("debug-fixture", client)
+	record := dalrecord.NewRecordWithData(dalrecord.NewKeyWithID("c", privateKey), &batchErrorCounter{})
+	snapshot := batchErrorSnapshot(client, privateKey, false)
+	origGet, origDebug := getByDocRef, Debugf
+	t.Cleanup(func() { getByDocRef, Debugf = origGet, origDebug })
+
+	var messages []string
+	Debugf = func(_ context.Context, format string, args ...any) {
+		messages = append(messages, fmt.Sprintf(format, args...))
+	}
+	var readErr error
+	getByDocRef = func(context.Context, *firestore.DocumentRef) (*firestore.DocumentSnapshot, error) {
+		return snapshot, readErr
+	}
+	if err := db.Get(t.Context(), record); err != nil {
+		t.Fatal(err)
+	}
+	readErr = status.Error(codes.PermissionDenied, privateError)
+	if err := db.Get(t.Context(), record); !errors.Is(err, readErr) {
+		t.Fatalf("unexpected Get error: %v", err)
+	}
+	if len(messages) != 2 || !strings.HasSuffix(messages[0], "success: true") || !strings.HasSuffix(messages[1], "success: false") {
+		t.Fatalf("unexpected point Get debug messages: %q", messages)
+	}
+	for _, message := range messages {
+		if strings.Contains(message, privateKey) || strings.Contains(message, privateError) {
+			t.Fatalf("point Get debug output contains private information: %q", message)
+		}
 	}
 }

@@ -80,23 +80,23 @@ func getAndUnmarshal(
 	key := record.Key()
 	var docSnapshot *firestore.DocumentSnapshot
 
-	if docSnapshot, err = getByKey(ctx, key, client, getByDocRef); err != nil {
-		if err = handleGetByKeyError(key, err); err != nil {
-			record.SetError(err)
+	if docSnapshot, err = getByKey(ctx, key, client, getByDocRef); err == nil {
+		if docSnapshot == nil || !docSnapshot.Exists() {
+			err = dal.NewErrNotFoundByKey(key, nil)
+		} else {
+			err = docSnapshotToRecord(docSnapshot, record, dataTo)
 		}
-	} else {
-		if err = docSnapshotToRecord(docSnapshot, record, dataTo); err != nil {
-			//Do not set error on record to prevent accidental access to data?
-			record.SetError(err)
-		} else if read, ok := record.(*snapshotReadRecord); ok && docSnapshot.Exists() {
-			read.times = SnapshotTimes{
-				UpdateTime: docSnapshot.UpdateTime.UTC(),
-				ReadTime:   docSnapshot.ReadTime.UTC(),
-			}
+	}
+	if err != nil {
+		record.SetError(err)
+	} else if read, ok := record.(*snapshotReadRecord); ok {
+		read.times = SnapshotTimes{
+			UpdateTime: docSnapshot.UpdateTime.UTC(),
+			ReadTime:   docSnapshot.ReadTime.UTC(),
 		}
 	}
 	if Debugf != nil {
-		Debugf(ctx, "getAndUnmarshal(%v) completed in %v, err: %v", key, time.Since(started), err)
+		Debugf(ctx, "getAndUnmarshal completed in %v, success: %t", time.Since(started), err == nil)
 	}
 	return
 }

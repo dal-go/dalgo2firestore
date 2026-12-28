@@ -6,9 +6,8 @@ End-to-end tests are using [Firebase Local Emulator Suite](https://firebase.goog
 
 End-to-end tests are initialized at [e2e_test.go](e2e_test.go).
 
-## Known issue
-
-Sometimes Firebase emulator is not shut down correctly and process(es) holding ports need to be killed:
-
-    sudo kill -9 $(lsof -i :8080 -t)
+Install the Firebase CLI and a Java runtime supported by its Firestore emulator.
+The tests start their own emulator with a disposable demo project and allocate
+loopback ports for Firestore, its WebSocket, the emulator hub, and logging. Each
+test stops its own emulator during cleanup.
 
