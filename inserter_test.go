@@ -1,8 +1,10 @@
 package dalgo2firestore
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"testing"
 
 	"cloud.google.com/go/firestore"
@@ -25,6 +27,31 @@ func withStubbedDocRef(t *testing.T, fn func()) {
 	}
 	defer func() { keyToDocRef = origKeyToDocRef }()
 	fn()
+}
+
+func TestInsertDoesNotLogDocumentPaths(t *testing.T) {
+	// This test and the other insert stubs use process-wide hooks. Keep them serial.
+	var output bytes.Buffer
+	writer := log.Writer()
+	log.SetOutput(&output)
+	defer log.SetOutput(writer)
+	original := keyToDocRef
+	defer func() { keyToDocRef = original }()
+	keyToDocRef = func(_ *record.Key, _ *firestore.Client) *firestore.DocumentRef {
+		return &firestore.DocumentRef{ID: "private-id", Path: "projects/demo-example/databases/(default)/documents/items/private-id"}
+	}
+	for _, failure := range []error{nil, errors.New("write refused")} {
+		rec := record.NewRecordWithData(record.NewKeyWithID("items", "private-id"), testData{})
+		_, err := insert(t.Context(), database{}, rec, func(context.Context, *firestore.DocumentRef, any) (*firestore.WriteResult, error) {
+			return &firestore.WriteResult{}, failure
+		})
+		if !errors.Is(err, failure) {
+			t.Fatalf("unexpected insert outcome: %v", err)
+		}
+		if output.Len() != 0 {
+			t.Fatal("insert printed to the process log")
+		}
+	}
 }
 
 func Test_insert_success(t *testing.T) {
