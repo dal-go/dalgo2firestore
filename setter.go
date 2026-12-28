@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	dalrecord "github.com/dal-go/record"
-	"time"
 )
 
 //type setter struct {
@@ -28,9 +27,8 @@ func (db database) Set(ctx context.Context, record dalrecord.Record) (err error)
 	if record == nil {
 		panic("record is a required parameter, got nil")
 	}
-	if Debugf != nil {
-		Debugf(ctx, "db.Set(key=%s)", record.Key().String())
-	}
+	started := debugStart()
+	defer func() { logOperation(ctx, "db.Set", started, err == nil) }()
 	key := record.Key()
 	docRef := keyToDocRef(key, db.client)
 	if docRef == nil {
@@ -43,10 +41,7 @@ func (db database) Set(ctx context.Context, record dalrecord.Record) (err error)
 }
 
 func (db database) SetMulti(ctx context.Context, records []dalrecord.Record) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	batch := db.bulkWriter(ctx)
 	for _, record := range records {
 		key := record.Key()
@@ -58,6 +53,6 @@ func (db database) SetMulti(ctx context.Context, records []dalrecord.Record) (er
 		}
 	}
 	batch.End()
-	logMultiRecords(ctx, "db.SetMulti", records, started, err)
+	logBatchOperation(ctx, "db.SetMulti", len(records), started, err == nil)
 	return err
 }

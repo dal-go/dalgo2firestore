@@ -2,29 +2,27 @@ package dalgo2firestore
 
 import (
 	"context"
-	"github.com/dal-go/record"
-	"strings"
 	"time"
 )
 
-var Debugf func(ctx context.Context, format string, args ...interface{}) = nil
+// Debugf receives operation summaries with timing and outcome.
+var Debugf func(ctx context.Context, format string, args ...interface{})
 
-func logMultiRecords(ctx context.Context, operation string, records []record.Record, started time.Time, err error) {
+func debugStart() time.Time {
 	if Debugf != nil {
-		keys := make([]string, 0, len(records))
-		for _, r := range records {
-			keys = append(keys, r.Key().String())
-		}
-		Debugf(ctx, "%s(keys=%+v) completed in %v, err: %v", operation, strings.Join(keys, ","), started, err)
+		return time.Now()
+	}
+	return time.Time{}
+}
+
+func logOperation(ctx context.Context, operation string, started time.Time, success bool) {
+	if Debugf != nil {
+		Debugf(ctx, "%s completed in %v, success: %t", operation, time.Since(started), success)
 	}
 }
 
-func logMultiKeys(ctx context.Context, operation string, keys []*record.Key, started time.Time, err error) {
+func logBatchOperation(ctx context.Context, operation string, count int, started time.Time, success bool) {
 	if Debugf != nil {
-		s := make([]string, 0, len(keys))
-		for _, k := range keys {
-			s = append(s, k.String())
-		}
-		Debugf(ctx, "%s(keys=%+v) complete in %v, err: %v", operation, strings.Join(s, ","), time.Since(started), err)
+		Debugf(ctx, "%s(count=%d) completed in %v, success: %t", operation, count, time.Since(started), success)
 	}
 }

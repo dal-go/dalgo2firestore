@@ -2,7 +2,6 @@ package dalgo2firestore
 
 import (
 	"context"
-	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
@@ -59,24 +58,16 @@ func (db database) Upsert(ctx context.Context, record dalrecord.Record) error {
 }
 
 func (db database) Insert(ctx context.Context, record dalrecord.Record, opts ...dal.InsertOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	options := dal.NewInsertOptions(opts...)
 	err = insertWithOptions(ctx, db, record, createNonTransactional, options)
-	if Debugf != nil {
-		Debugf(ctx, "db.Insert(%v) completed in %v, err: %v", record.Key(), time.Since(started), err)
-	}
+	logOperation(ctx, "db.Insert", started, err == nil)
 	return err
 }
 
 func (db database) InsertMulti(ctx context.Context, records []dalrecord.Record, opts ...dal.InsertOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	err = insertMulti(ctx, db, records, createNonTransactional, opts...)
-	logMultiRecords(ctx, "db.InsertMulti", records, started, err)
+	logBatchOperation(ctx, "db.InsertMulti", len(records), started, err == nil)
 	return err
 }

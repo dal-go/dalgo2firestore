@@ -3,7 +3,6 @@ package dalgo2firestore
 import (
 	"context"
 	"github.com/dal-go/record"
-	"time"
 )
 
 //type deleter struct {
@@ -26,24 +25,16 @@ import (
 
 // Delete deletes a record from the database.
 func (db database) Delete(ctx context.Context, key *record.Key) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	docRef := keyToDocRef(key, db.client)
 	_, err = deleteByDocRef(ctx, docRef)
-	if Debugf != nil {
-		Debugf(ctx, "db.Delete(%v) completed in %v, err: %v", key, time.Since(started), err)
-	}
+	logOperation(ctx, "db.Delete", started, err == nil)
 	return err
 }
 
 // DeleteMulti deletes multiple records from the database.
 func (db database) DeleteMulti(ctx context.Context, keys []*record.Key) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	batch := db.bulkWriter(ctx)
 	for _, key := range keys {
 		docRef := keyToDocRef(key, db.client)
@@ -52,6 +43,6 @@ func (db database) DeleteMulti(ctx context.Context, keys []*record.Key) (err err
 		}
 	}
 	batch.End()
-	logMultiKeys(ctx, "db.DeleteMulti", keys, started, err)
+	logBatchOperation(ctx, "db.DeleteMulti", len(keys), started, err == nil)
 	return err
 }

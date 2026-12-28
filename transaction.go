@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/dal-go/dalgo/dal"
@@ -16,26 +15,18 @@ var runFirestoreTransaction = func(client *firestore.Client, ctx context.Context
 }
 
 func (db database) RunReadonlyTransaction(ctx context.Context, f dal.ROTxWorker, options ...dal.TransactionOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	options = append(options, dal.TxWithReadonly())
 	firestoreTxOptions := createFirestoreTransactionOptions(options)
 	err = runFirestoreTransaction(db.client, ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		return f(ctx, transaction{db: db, tx: tx, QueryExecutor: db.transactionQueryExecutor(tx)})
 	}, firestoreTxOptions...)
-	if Debugf != nil {
-		Debugf(ctx, "RunReadonlyTransaction() completed in %v, err: %v", time.Since(started), err)
-	}
+	logOperation(ctx, "RunReadonlyTransaction", started, err == nil)
 	return
 }
 
 func (db database) RunReadwriteTransaction(ctx context.Context, f dal.RWTxWorker, options ...dal.TransactionOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	firestoreTxOptions := createFirestoreTransactionOptions(options)
 	err = runFirestoreTransaction(db.client, ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		return f(ctx, transaction{db: db, tx: tx, QueryExecutor: db.transactionQueryExecutor(tx)})
@@ -49,9 +40,7 @@ func (db database) RunReadwriteTransaction(ctx context.Context, f dal.RWTxWorker
 	if isAlreadyExists(err) {
 		err = fmt.Errorf("%w: %w", dalrecord.ErrRecordExists, err)
 	}
-	if Debugf != nil {
-		Debugf(ctx, "RunReadwriteTransaction() completed in %v, err: %v", time.Since(started), err)
-	}
+	logOperation(ctx, "RunReadwriteTransaction", started, err == nil)
 	return err
 }
 
@@ -121,10 +110,7 @@ func (tx transaction) Options() dal.TransactionOptions {
 }
 
 func (tx transaction) Insert(ctx context.Context, record dalrecord.Record, opts ...dal.InsertOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	options := dal.NewInsertOptions(opts...)
 	if options.IDGenerator() == nil {
 		// Preserve historical transactional behavior: an incomplete key always gets
@@ -138,9 +124,7 @@ func (tx transaction) Insert(ctx context.Context, record dalrecord.Record, opts 
 		}
 	}
 	err = insertWithOptions(ctx, tx.db, record, tx.create, options)
-	if Debugf != nil {
-		Debugf(ctx, "tx.Insert(%v) completed in %v, err: %v", record.Key(), time.Since(started), err)
-	}
+	logOperation(ctx, "tx.Insert", started, err == nil)
 	return
 }
 
@@ -167,10 +151,7 @@ func (tx transaction) Exists(ctx context.Context, key *dalrecord.Key) (exists bo
 }
 
 func (tx transaction) Set(ctx context.Context, record dalrecord.Record) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	key := record.Key()
 	dr := keyToDocRef(key, tx.db.client)
 	record.SetError(nil) // Mark record as not having an error so record.Data()
@@ -179,22 +160,15 @@ func (tx transaction) Set(ctx context.Context, record dalrecord.Record) (err err
 	// Set panics with "an attempt to access record data before it was retrieved
 	// from database and SetError(error) called".
 	err = setInFirestoreTransaction(tx.tx, dr, record.Data())
-	if Debugf != nil {
-		Debugf(ctx, "tx.Set(%v) completed in %v, err: %v", key, time.Since(started), err)
-	}
+	logOperation(ctx, "tx.Set", started, err == nil)
 	return err
 }
 
 func (tx transaction) Delete(ctx context.Context, key *dalrecord.Key) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	dr := keyToDocRef(key, tx.db.client)
 	err = deleteInFirestoreTransaction(tx.tx, dr)
-	if Debugf != nil {
-		Debugf(ctx, "tx.Delete(%v) completed in %v, err: %v", key, time.Since(started), err)
-	}
+	logOperation(ctx, "tx.Delete", started, err == nil)
 	return
 }
 
@@ -213,10 +187,8 @@ func getMulti(
 	client *firestore.Client,
 	getAll func(ctx context.Context, drs []*firestore.DocumentRef) ([]*firestore.DocumentSnapshot, error),
 ) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
+	defer func() { logBatchOperation(ctx, caller+".GetMulti", len(records), started, err == nil) }()
 	dr := make([]*firestore.DocumentRef, len(records))
 	for i, r := range records {
 		dr[i] = keyToDocRef(r.Key(), client)
@@ -238,17 +210,11 @@ func getMulti(
 		err = fmt.Errorf(caller+".getMulti() failed to getFirestore %d out of %d records requested by keys: %w", len(errs), len(records), errors.Join(errs...))
 	}
 
-	logMultiRecords(ctx, caller+".GetMulti", records, started, err)
-
 	return err
-
 }
 
 func (tx transaction) SetMulti(ctx context.Context, records []dalrecord.Record) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	for _, record := range records { // TODO: can we do this in parallel?
 		doc := keyToDocRef(record.Key(), tx.db.client)
 		record.SetError(nil) // Mark record as not having an error
@@ -262,15 +228,12 @@ func (tx transaction) SetMulti(ctx context.Context, records []dalrecord.Record) 
 			break
 		}
 	}
-	logMultiRecords(ctx, "tx.SetMulti", records, started, err)
+	logBatchOperation(ctx, "tx.SetMulti", len(records), started, err == nil)
 	return err
 }
 
 func (tx transaction) DeleteMulti(ctx context.Context, keys []*dalrecord.Key) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	for _, k := range keys {
 		dr := keyToDocRef(k, tx.db.client)
 		if err = deleteInFirestoreTransaction(tx.tx, dr); err != nil {
@@ -278,16 +241,13 @@ func (tx transaction) DeleteMulti(ctx context.Context, keys []*dalrecord.Key) (e
 			break
 		}
 	}
-	logMultiKeys(ctx, "tx.DeleteMulti", keys, started, err)
+	logBatchOperation(ctx, "tx.DeleteMulti", len(keys), started, err == nil)
 	return nil
 }
 
 func (tx transaction) InsertMulti(ctx context.Context, records []dalrecord.Record, opts ...dal.InsertOption) (err error) {
-	var started time.Time
-	if Debugf != nil {
-		started = time.Now()
-	}
+	started := debugStart()
 	err = insertMulti(ctx, tx.db, records, tx.create, opts...)
-	logMultiRecords(ctx, "tx.InsertMulti", records, started, err)
+	logBatchOperation(ctx, "tx.InsertMulti", len(records), started, err == nil)
 	return
 }

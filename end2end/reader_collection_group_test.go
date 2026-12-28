@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"testing"
 	"time"
@@ -15,39 +14,8 @@ import (
 )
 
 func TestFirestoreReaderCollectionGroupUsesReturnedDocumentPaths(t *testing.T) {
-	cmd, cmdStdout, cmdStdErr := startFirebaseEmulators(t)
-	defer terminateFirebaseEmulators(t, cmd)
-
-	emulatorExited := false
-	go handleCommandStderr(t, cmdStdErr, &emulatorExited)
-	select {
-	case err := <-handleEmulatorClosing(t, cmd):
-		emulatorExited = true
-		t.Fatalf("Firestore emulator exited before becoming ready: %v", err)
-	case <-waitForEmulatorReadiness(t, cmdStdout, &emulatorExited):
-		runCollectionGroupPathQuery(t)
-	}
-	time.Sleep(10 * time.Millisecond)
-}
-
-func runCollectionGroupPathQuery(t *testing.T) {
-	t.Helper()
-	t.Setenv("FIRESTORE_EMULATOR_HOST", "localhost:8080")
-
+	client := newEmulatorClient(t)
 	ctx := context.Background()
-	projectID := os.Getenv("FIREBASE_PROJECT_ID")
-	if projectID == "" {
-		projectID = "dalgo"
-	}
-	client, err := firestore.NewClient(ctx, projectID)
-	if err != nil {
-		t.Fatalf("create Firestore client: %v", err)
-	}
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Errorf("close Firestore client: %v", err)
-		}
-	}()
 
 	unique := fmt.Sprintf("reader-path-%d", time.Now().UnixNano())
 	paths := []string{
