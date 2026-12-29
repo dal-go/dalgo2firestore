@@ -279,7 +279,7 @@ func (tx transaction) DeleteMulti(ctx context.Context, keys []*dalrecord.Key) (e
 		}
 	}
 	logMultiKeys(ctx, "tx.DeleteMulti", keys, started, err)
-	return nil
+	return err
 }
 
 func (tx transaction) InsertMulti(ctx context.Context, records []dalrecord.Record, opts ...dal.InsertOption) (err error) {
@@ -291,3 +291,4 @@ func (tx transaction) InsertMulti(ctx context.Context, records []dalrecord.Recor
 	logMultiRecords(ctx, "tx.InsertMulti", records, started, err)
 	return
 }
+
